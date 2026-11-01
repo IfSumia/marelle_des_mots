@@ -25,6 +25,11 @@ class AudioSfx implements Sfx {
     'fanfare',
     'boing',
     'cheer',
+    'munch',
+    'giggle',
+    'rumble',
+    'phoot',
+    'levelup',
   ];
 
   final Map<String, AudioPlayer> _players = {};

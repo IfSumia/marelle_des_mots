@@ -41,6 +41,7 @@ class MascotController extends ChangeNotifier {
   int serial = 0;
 
   bool _busy = false;
+  bool _hold = false;
   bool _disposed = false;
   Timer? _revertTimer;
   Timer? _hideTimer;
@@ -87,6 +88,39 @@ class MascotController extends ChangeNotifier {
     _react(name);
   }
 
+  /// Keeps him standing on the card (feeding, tickling) until [release].
+  void hold() {
+    _hold = true;
+    _hideTimer?.cancel();
+    if (presence != Presence.up) {
+      presence = Presence.up;
+      notifyListeners();
+    }
+  }
+
+  void release() {
+    _hold = false;
+    if (presence == Presence.up && !_busy) {
+      presence = Presence.peeking;
+      _scheduleHide();
+      notifyListeners();
+    }
+  }
+
+  /// Plays [name] once (any clip, or the first one starting with [name]).
+  void play(String name) {
+    final exact = sprites.has(name) ? name : _pick(name);
+    _react(exact);
+  }
+
+  /// He giggles (tickled): a poke clip plus the giggle sound. Ignored while a clip is playing.
+  bool giggle() {
+    if (_busy || presence == Presence.hidden) return false;
+    sfx.play('giggle');
+    _react(_pick('tickle_') ?? _pick('poke_'));
+    return true;
+  }
+
   // ---- internals ----
 
   void _react(String? name) {
@@ -123,7 +157,7 @@ class MascotController extends ChangeNotifier {
     _busy = false;
     clipName = 'idle';
     serial++;
-    if (presence == Presence.up) {
+    if (presence == Presence.up && !_hold) {
       presence = Presence.peeking;
       _scheduleHide();
     }
@@ -135,7 +169,7 @@ class MascotController extends ChangeNotifier {
     final wait = Duration(milliseconds: 1500 + _random.nextInt(2500));
     _hideTimer = Timer(wait, () {
       if (_disposed) return;
-      if (_busy) {
+      if (_busy || _hold) {
         _scheduleHide();
         return;
       }
@@ -149,7 +183,7 @@ class MascotController extends ChangeNotifier {
     _ambientTimer?.cancel();
     _ambientTimer = Timer(Duration(seconds: 6 + _random.nextInt(7)), () {
       if (_disposed) return;
-      if (!_busy && presence == Presence.hidden) {
+      if (!_busy && !_hold && presence == Presence.hidden) {
         presence = Presence.peeking;
         notifyListeners();
         _scheduleHide();

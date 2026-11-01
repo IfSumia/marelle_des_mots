@@ -60,4 +60,28 @@ save("fanfare", mix([(0.00, marimba(523.25)), (0.09, marimba(659.25)), (0.18, ma
                      (0.27, marimba(1046.5)), (0.50, marimba(523.25, 1.2)), (0.50, marimba(659.25, 1.2)),
                      (0.50, marimba(783.99, 1.2)), (0.50, marimba(1046.5, 1.2))]))
 save("cheer", mix([(0.07 * i, marimba(f)) for i, f in enumerate([659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51])]))
+
+# --- extras: feeding, tickle, level up ---
+def noise_burst(dur, decay, gain=0.3):
+    return [random.uniform(-1, 1) * math.exp(-(k / RATE) / decay) * gain for k in range(int(RATE * dur))]
+
+def wobble(f0, f1, dur, vib_hz, vib_depth, gain=0.45, grit=0.12):
+    # low "pffrt": gliding tone with fast vibrato plus a little noise
+    n = int(RATE * dur)
+    buf, phase = [], 0.0
+    for k in range(n):
+        t = k / n
+        f = (f0 + (f1 - f0) * t) * (1 + vib_depth * math.sin(2 * math.pi * vib_hz * k / RATE))
+        phase += 2 * math.pi * f / RATE
+        env = min(1.0, t * 12) * (1 - t) ** 0.6
+        buf.append((math.sin(phase) + 0.4 * math.sin(2 * phase) + random.uniform(-1, 1) * grit) * env * gain)
+    return buf
+
+save("munch", mix([(0, bubble(330, 190, 0.07, gain=0.5)), (0, noise_burst(0.05, 0.015)),
+                   (0.11, bubble(300, 170, 0.07, gain=0.45)), (0.11, noise_burst(0.05, 0.015))]))
+save("giggle", mix([(0.085 * i, bubble(620 + 90 * (i % 3), 1150 + 120 * (i % 3), 0.07, gain=0.4)) for i in range(6)]))
+save("rumble", wobble(70, 110, 0.7, 19, 0.25, gain=0.5))
+save("phoot", mix([(0, wobble(230, 85, 0.5, 31, 0.12, gain=0.5)), (0, noise_burst(0.35, 0.12, 0.18))]))
+save("levelup", mix([(0.1 * i, marimba(f, 1.1)) for i, f in enumerate([523.25, 659.25, 783.99, 1046.5, 1318.51])]
+                    + [(0.55, marimba(f, 1.4)) for f in (523.25, 783.99, 1046.5, 1568.0)]))
 print("ok")

@@ -16,6 +16,9 @@ class Store {
   bool get musicOn => _prefs.getBool('music') ?? true;
   Future<void> saveMusicOn(bool value) => _prefs.setBool('music', value);
 
+  String? get progressJson => _prefs.getString('progress');
+  Future<void> saveProgressJson(String json) => _prefs.setString('progress', json);
+
   DeckSettings get settings {
     final raw = _prefs.getString('settings');
     return raw == null ? const DeckSettings() : DeckSettings.fromJson(raw);

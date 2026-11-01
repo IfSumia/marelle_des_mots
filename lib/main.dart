@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'data/lessons.dart';
 import 'logic/game_controller.dart';
+import 'logic/progress.dart';
 import 'mascot/mascot_controller.dart';
 import 'mascot/sprite_library.dart';
 import 'screens/game_screen.dart';
@@ -40,15 +41,24 @@ Future<void> main() async {
   final game = GameController(library: library, store: store, sfx: sfx)..init();
   final mascot = MascotController(sprites: sprites, sfx: sfx);
 
-  runApp(MarelleApp(game: game, mascot: mascot, music: music));
+  final progress = Progress(store: store);
+
+  runApp(MarelleApp(game: game, mascot: mascot, music: music, progress: progress));
 }
 
 class MarelleApp extends StatelessWidget {
-  const MarelleApp({super.key, required this.game, required this.mascot, required this.music});
+  const MarelleApp({
+    super.key,
+    required this.game,
+    required this.mascot,
+    required this.music,
+    required this.progress,
+  });
 
   final GameController game;
   final MascotController mascot;
   final Music music;
+  final Progress progress;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +70,7 @@ class MarelleApp extends StatelessWidget {
         scaffoldBackgroundColor: Candy.bg,
         useMaterial3: true,
       ),
-      home: GameScreen(game: game, mascot: mascot, music: music),
+      home: GameScreen(game: game, mascot: mascot, music: music, progress: progress),
     );
   }
 }

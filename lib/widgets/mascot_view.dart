@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../logic/progress.dart';
 import '../mascot/mascot_controller.dart';
+import 'fx_layer.dart';
 import 'sprite_player.dart';
 
 /// The mascot, drawn in a square of [size] points.
@@ -20,18 +22,20 @@ class MascotView extends StatelessWidget {
   const MascotView({
     super.key,
     required this.controller,
+    required this.progress,
     required this.size,
     required this.cardTop,
   });
 
   final MascotController controller;
+  final Progress progress;
   final double size;
   final double cardTop;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge([controller, progress]),
       builder: (context, _) {
         final idle = controller.sprites.clip('idle');
         final clip = controller.sprites.clip(controller.clipName) ?? idle;
@@ -43,6 +47,11 @@ class MascotView extends StatelessWidget {
           Presence.up => 1.0,
         };
         final pixelScale = size / idle.frameHeight;
+        // accessories are placed on the idle pose: hide them on clips with a
+        // different canvas (jumps) and on the eating strip (hat already drawn)
+        final sameCanvas = clip.frameHeight <= idle.frameHeight * 1.02 &&
+            !controller.clipName.startsWith('eat_');
+        final worn = sameCanvas ? progress.wornAccessories : const <Accessory>[];
 
         return TweenAnimationBuilder<double>(
           tween: Tween<double>(end: rise),
@@ -62,10 +71,35 @@ class MascotView extends StatelessWidget {
                   child: SizedBox(
                     width: size,
                     height: size,
-                    child: SpritePlayer(
-                      clip: clip,
-                      serial: controller.serial,
-                      pixelScale: pixelScale,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned.fill(
+                          child: AccessoryLayer(
+                            items: worn,
+                            size: size,
+                            pixelScale: pixelScale,
+                            frameWidth: idle.frameWidth,
+                            behind: true,
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: SpritePlayer(
+                            clip: clip,
+                            serial: controller.serial,
+                            pixelScale: pixelScale,
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: AccessoryLayer(
+                            items: worn,
+                            size: size,
+                            pixelScale: pixelScale,
+                            frameWidth: idle.frameWidth,
+                            behind: false,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
