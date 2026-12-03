@@ -36,13 +36,11 @@ class Accessory {
 }
 
 const accessories = <Accessory>[
-  Accessory(id: 'hat_bucket', label: 'Chapeau', slot: Slot.head, cx: 48, bottom: 30, width: 58),
-  Accessory(id: 'glasses', label: 'Lunettes', slot: Slot.face, cx: 48, bottom: 42, width: 40),
-  Accessory(id: 'necklace', label: 'Collier', slot: Slot.neck, cx: 48, bottom: 68, width: 34),
-  Accessory(id: 'hat_party', label: 'Chapeau de fête', slot: Slot.head, cx: 46, bottom: 30, width: 40),
+  Accessory(id: 'hat_bucket', label: 'Chapeau', slot: Slot.head, cx: 49.3, bottom: 30.3, width: 71),
+  Accessory(id: 'glasses', label: 'Lunettes', slot: Slot.face, cx: 58.3, bottom: 45.8, width: 48),
+  Accessory(id: 'hat_party', label: 'Chapeau de fête', slot: Slot.head, cx: 50.6, bottom: 23.9, width: 41),
   Accessory(id: 'backpack', label: 'Sac à dos', slot: Slot.back, cx: 48, bottom: 92, width: 74, behind: true),
-  Accessory(id: 'jacket', label: 'Blouson', slot: Slot.body, cx: 48, bottom: 90, width: 56),
-  Accessory(id: 'flower', label: 'Fleur', slot: Slot.hand, cx: 76, bottom: 94, width: 20),
+  Accessory(id: 'flower', label: 'Fleur', slot: Slot.hand, cx: 82.9, bottom: 82.4, width: 28, behind: true),
 ];
 
 Accessory? accessoryById(String id) {
@@ -55,16 +53,14 @@ Accessory? accessoryById(String id) {
 enum Food { beans, pizza }
 
 /// Known words needed for levels 1, 2, 3...
-const levelThresholds = [10, 25, 45, 70, 100, 140, 190];
+const levelThresholds = [10, 25, 45, 70, 100];
 
 /// Accessory unlocked by each level (same order as [levelThresholds]).
 const levelRewards = [
   'hat_bucket',
   'glasses',
-  'necklace',
   'hat_party',
   'backpack',
-  'jacket',
   'flower',
 ];
 

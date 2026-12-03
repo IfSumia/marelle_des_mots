@@ -190,3 +190,15 @@ xcrun altool --upload-app -f build/ios/ipa/*.ipa -t ios -u APPLE_ID_EMAIL -p @ke
 - Reading mode for `sentences` and `text`.
 - Spoken audio per word (record or generate one file per card).
 - Bundle fonts, proper app icon, privacy policy page.
+
+## Next session: backlog (from playing v0.3 on the phone)
+
+Status: v0.3.0 committed and pushed (`2fda1ae`), uploaded to TestFlight. Works on the phone.
+
+1. **Accessories look bad.** Necklace art is a blob, glasses sit too high, others rough. Redraw the art, then tune the position table `accessories` in `lib/logic/progress.dart`.
+2. **Accessories vanish during jumps and flips.** Today they are hidden on any clip whose canvas differs from `idle`. Fix: per-clip, per-frame anchor points (head, face, neck, body, back, hand, plus optional rotation) stored in a JSON file next to each strip, read by `AccessoryLayer`. Needs the anchor editor (item 6).
+3. **Eating strip does not match the otter.** It is a brown otter with a baked-in blue hat; the idle otter is cream. Redraw the eating frames with the same otter, no hat, and let the accessory layer add the hat.
+4. **Tap the trail squares to go back to a word.** Keep a history of the words shown this round; tapping square N shows that word again (view only, no score change), then return to the current word. Left swipe stays "encore".
+5. **Replace the "Bravo" full-screen stop at 10 words.** Make it non-blocking: trail squares sparkle, otter cheers, small auto-dismissing banner near the top (about 1.5 s), trail resets with an animation. No overlay, no tap needed. Open question: also make the level-up card lighter?
+6. **Animation tool.** Small local HTML page (no install): load a strip, fixed-size window, scrub frames with arrow keys, drag anchor dots per frame, nudge positions, preview playing, export the anchors JSON. Existing options for drawing frames: Aseprite (paid, exports sheets + JSON), LibreSprite (free), Pixelorama (free), Piskel (free, in browser).
+7. **Small:** raise iOS deployment target from 13.0 to 15.0 before April 2027 (Apple warning 90068), app icon, bundle fonts, privacy policy for external testers.
