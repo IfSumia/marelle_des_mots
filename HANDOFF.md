@@ -1,9 +1,10 @@
 # La Marelle des Mots: handoff
 
-Flutter iOS flash-card reading app for a 6 year old (French). Word or phrase on a card, tap or swipe,
-otter mascot reacts. Local folder `~/Coding/marelle_des_mots`, private GitHub repo `marelle_des_mots`.
+Flutter iOS flash-card reading app for a 6 year old (French). Word or phrase on a card, tap or swipe, otter mascot reacts, rewards (levels, accessories, food, drinks). Local folder `~/Coding/marelle_des_mots`, private GitHub repo `marelle_des_mots`.
 
 To continue with Claude in a new chat: attach this file and say what you want to change.
+
+**To build a second game on the same engine (for example the conjugation game):** see "Reuse for another game" below. Attach this file plus the new game's HTML.
 
 ## Identity
 
@@ -13,192 +14,210 @@ To continue with Claude in a new chat: attach this file and say what you want to
 | Bundle ID | `com.biobrix.marelle` (permanent) |
 | SKU (UGS) | `marelle-des-mots-1` (permanent) |
 | Apple team | Biobrix, Team ID `U245ZMWSNZ` (paid). `8BWC9DRLZC` is the free Personal Team: never use it |
-| Version | `pubspec.yaml` `version: 0.3.0+1` (name+build number) |
+| Version | `pubspec.yaml` `version: 0.3.0+2` (name+build number). Last commit with features: `f38ee95` |
+
+## User preferences when working with Claude
+
+- Terminal steps: one copy-paste block, ending with `2>&1 | tee >(pbcopy)`, no placeholders, no long explanation first.
+- Terse. Discuss design before building. Token stingy.
+- zsh on a French-locale Mac: force `LC_ALL=C` when a command formats decimals (awk printed `0,38` and broke ffmpeg). Quote globs. No `# comments` after commands.
+- Python patch scripts: do not write `\$` in a normal Python string (Dart `n.$1` got mangled). Use plain `$`.
+- Test on the phone by cable: `flutter run --release` (about 1 min), not TestFlight (30 min). Developer Mode must be on.
 
 ## What the app does
 
 - Deck is built from the lessons chosen in settings (gear, top right). Default: cumulative up to lesson 3.
-- Tap card or swipe right = known. Trail of 10 squares fills, one marimba note per square (rising scale).
+- Tap card or swipe right = known. Trail of 10 squares fills, one marimba note per square.
 - Swipe left = "encore": soft bubble sound, word comes back 3 to 6 cards later, streak resets.
-- 10 known words = round complete overlay, then continue.
-- Stats: words read, current streak, best streak (best is saved on the phone).
-- Mascot (otter) hides behind the card, peeks out at random, reacts to every swipe, can be poked.
-- Background music loops, on by default, switch in settings. Pauses when app is backgrounded.
-- Pink gingham background, cream sticker-style cards.
+- 10 known words = round complete. No overlay: a small banner "10 mots lus !" (2 s, tap to dismiss), round continues by itself after 0.8 s.
+- Stats: words read, streak, best streak (saved on the phone).
+- Mascot (otter) hides behind the card, peeks, reacts to every swipe, can be poked.
+- Background music loops, on by default, switch in settings.
+- Pink gingham background, cream sticker-style cards. No emojis anywhere in the UI.
+
+## Rewards (current rules)
+
+- **Levels** (`levelThresholds` in `progress.dart`): 10, 25, 45, 70, 100 known words (lifetime, saved). Each level gives one accessory, auto worn. Levels stop at 5 for now.
+- **Accessories** (5): `hat_bucket`, `glasses`, `hat_party`, `backpack` (behind), `flower` (behind). Jacket and necklace were removed (art was bad). Positions are in the `accessories` table in `progress.dart` (cx, bottom, width in idle frame pixels, 94 x 104), tuned with `tool/anchors.html`.
+- **Gifts**: every 20 known words (`wordsPerGift`), forever, one random food or drink among all 6 (`GiftEarned` event, banner "Cadeau : ...").
+- **Feather**: one per 10 known words (max 5). Feather button = 10 s tickle mode, he giggles, laugh sound, "HA HA" bubble.
+- **Starter stock**: every install gets 3 beans + 3 pizzas once (`starter`), and 2 of each new item once (`starter2`). Remove those flags when you no longer want test food.
+- Accessories are hidden during clips whose canvas differs from `idle` (jumps).
+
+## Eat system (generic, no eating spritesheet)
+
+`lib/logic/edibles.dart`: one row per item in `edibles` (`Food` enum is in `progress.dart`).
+
+| Item | Sticker | Mode | Sound |
+| --- | --- | --- | --- |
+| beans | `can_open` | drain (empties from top) | chomp per step |
+| pizza | `pizza_whole` | bite (circle notches) | chomp per step |
+| dumpling | `dumpling` | bite | chomp per step |
+| boba, hotchoco, matcha | `drink_*` | drain | one long `slurp` |
+
+- `Director.eat(Edible)` holds the mascot, shows the sticker in front of him, one step per chomp (sticker pulses, bite disappears via `_BiteClipper` in `fx_layer.dart`), then a reaction: fart (rule below), or random burp / sigh.
+- Fart rule: 3 meals in a row, or 40% on the 2nd. Rumble, then one of `fart1`..`fart4` at random, cloud image `fart_phoot.png` (mirrored so the cloud points away), fade.
+- **Add a food**: PNG in `assets/items/` (transparent background), value in `Food` enum, row in `edibles`. The food sheet and gifts pick it up automatically. Stock is saved as a map (`stockOf`).
+- `assets/sprites/eat_1_beans_12.png` is no longer used (wrong otter). Safe to delete.
 
 ## File map
 
 ```
 lib/main.dart                   startup: loads data, audio, sprites, music, then runApp
 lib/theme.dart                  Candy palette, text styles (Baloo 2, Nunito via google_fonts), sticker()
+lib/screens/game_screen.dart    the game screen, banner, level-up card, header, stats
 lib/data/lessons.dart           reads assets/data/lessons.json
 lib/logic/deck_settings.dart    which lessons are selected (saved as JSON)
 lib/logic/word_pool.dart        builds the word list (cumulative + dedupe rule)
 lib/logic/game_controller.dart  rules: deal, known(), again(), rounds, events stream to the mascot
+lib/logic/progress.dart         levels, accessories table, feathers, food stock, gifts, fart rule, saved progress
+lib/logic/edibles.dart          the eat table (see above)
 lib/mascot/sprite_library.dart  loads every assets/sprites/*_N.png strip
-lib/mascot/mascot_controller.dart  mascot behaviour: peek, react, poke, blink
+lib/mascot/mascot_controller.dart  mascot behaviour: peek, react, poke, blink, giggle
+lib/mascot/director.dart        scenes: eating (any Edible), feather tickle
 lib/widgets/swipe_card.dart     the card: tap, drag, fly-out, dust burst
-lib/widgets/mascot_view.dart    positions the mascot behind the card
-lib/widgets/sprite_player.dart  plays one strip frame by frame (timer, paused in background)
+lib/widgets/mascot_view.dart    positions the mascot behind the card, draws accessories
+lib/widgets/sprite_player.dart  plays one strip frame by frame
+lib/widgets/fx_layer.dart       food sticker with bites, fart cloud, HA HA, feather, AccessoryLayer
+lib/widgets/tray.dart           level bar + feather / food / wardrobe buttons
+lib/widgets/extras_sheets.dart  wardrobe and food sheets (food sheet lists all Food values)
 lib/widgets/gingham.dart        background painter
 lib/widgets/marelle_trail.dart  the 10 hopscotch squares
 lib/widgets/settings_sheet.dart settings bottom sheet
-lib/services/sfx.dart           sound effects (one low latency player per file)
+lib/services/sfx.dart           sound effects (one low latency player per file; names list in AudioSfx.names)
 lib/services/music.dart         background music
 lib/services/store.dart         saved values: best, settings, music, progress
-lib/logic/progress.dart         levels, accessories table, feathers, food, fart rule, saved progress
-lib/mascot/director.dart        scenes: feeding (with fart), feather tickle
-lib/widgets/fx_layer.dart       food, fart cloud, HA HA, feather, and accessories drawn on the otter
-lib/widgets/tray.dart           level bar + feather / food / wardrobe buttons
-lib/widgets/extras_sheets.dart  wardrobe and food sheets
-tool/*.py                       asset scripts (see below)
+tool/*.py                       asset scripts
+tool/anchors.html               drag accessories on the otter, prints numbers for the accessories table
 tool/sheets/                    source art sheets for tool/slice_items.py
-assets/items/                   item art (accessories, food, fart, feather), one PNG each
-test/                           12 logic tests, run with flutter test
+test/                           19 logic tests, run with flutter test
 ```
+
+## Mascot sprites
+
+Drop a PNG in `assets/sprites/`. No code change for most things.
+
+- Name: `clipname_N.png`, N = frame count. One horizontal strip, equal frames, transparent background. Feet on the bottom edge, character centred. Keep the character the same drawn size as `idle` (every clip is scaled from the `idle` frame height).
+- Files not ending in `_<number>.png` are ignored.
+
+| Name starts with | Plays when |
+| --- | --- |
+| `idle` | resting loop (4 fps) |
+| `idle_blink` | random blink every 3 to 6 s |
+| `know_` | swipe right or tap (random, never one of the last two) |
+| `again_` | swipe left (encouraging, never sad) |
+| `poke_` | tap on the mascot |
+| `poke_3_dizzy` | 5 pokes in 3 s (if it exists) |
+| `streak_cheer` | every 5 known in a row, and round complete (if it exists) |
+
+Current art: `idle_4`, `idle_blink_4`, `know_1_jump_10`, `know_2_woohoo_10`, `again_1_cheer_5`, `poke_1_wiggle_7`. Behaviour lives in `mascot_controller.dart`. After adding sprites or sounds, stop `flutter run` and start it again.
+
+Not built yet: drag and drop, sleep (yawn, snore, wake by tickling; `snore.wav` already exists), per-frame accessory anchors, rare egg animations.
+
+## Sounds
+
+- Real sounds (mp3 from `/Users/macbook/Life/audios`) converted to wav in `assets/audio/` with ffmpeg: trim, silence cut at start, fade out 0.12 s, loudnorm, 22050 Hz mono. Caps: chomp 0.5, chompchomp 2.5, slurp 1.6, fart 1.6, giggle 1.3, sigh 2, burp 1.3, snore 3.5.
+- Names in use: `chomp`, `slurp`, `fart1`..`fart4`, `burp`, `sigh`, `giggle` (tickle laugh), plus `note0`..`note9`, `again`, `boing`, `fanfare`, `cheer`, `levelup`, `rumble`, `munch`, `phoot` (old, unused).
+- `chompchomp` and `snore` are registered but unused.
+- New sound names must be added to `AudioSfx.names` in `sfx.dart`. Music: `assets/audio/bg_music_game.m4a`, volume in `music.dart`.
+- Generated placeholder sounds: `tool/make_sounds.py`, `tool/make_sounds2.py` (superseded by the real ones for chomp, burp, sigh, slurp).
 
 ## Word lists
 
-`assets/data/lessons.json`. Lessons 3 to 16. Each entry:
+`assets/data/lessons.json`, lessons 3 to 16. Each entry:
 
 ```json
 { "id": "lecture17", "number": 17, "title": "Lecture 17",
   "words": ["syllable", "word", "la phrase"], "sentences": [], "text": [] }
 ```
 
-- `words` are the cards (syllables + words and phrases). Add an entry and a chip appears in settings. No code change.
-- `sentences` and `text` are stored but unused (too long for a card). Idea: a reading mode.
-- Bulk import from the `syllables / words_and_phrases / sentences / text` format:
-  `python3 tool/import_lessons.py new_lessons.txt`. Same lesson number replaces the old one.
-- Cumulative rule: a word already in an earlier selected lesson is not added again. Repeats inside one lesson are kept. "Il" and "il" are different words.
-- Possible typos in source data left as is: `pér`, `për` (lecture 10), "Siam frappe à appelé Kit" (lecture 14 text).
+- `words` are the cards. Add an entry and a chip appears in settings. Bulk import: `python3 tool/import_lessons.py new_lessons.txt`.
+- Cumulative rule: a word already in an earlier selected lesson is not added again. "Il" and "il" are different words.
 
-## Mascot: adding animations
-
-Drop a PNG in `assets/sprites/`. No code change for most things.
-
-**File format**
-- Name: `clipname_N.png` where N is the frame count. Example `know_3_dance_8.png` = clip `know_3_dance`, 8 frames.
-- One horizontal strip, equal width frames, transparent background.
-- Feet on the bottom edge of every frame, character centred. Taller frames (jumps) extend upward, that is fine.
-- Keep the character at the same drawn size as the `idle` strip: every clip is scaled using the `idle` frame height as reference.
-- Files not ending in `_<number>.png` (for example `idle_6_anchors.png`) are ignored.
-
-**What triggers what (by name prefix)**
-
-| Name starts with | Plays when |
-| --- | --- |
-| `idle` | resting loop (4 fps) |
-| `idle_blink` | random blink every 3 to 6 s while visible |
-| `know_` | swipe right or tap. Random, never one of the last two used |
-| `again_` | swipe left. Keep these encouraging, never sad |
-| `poke_` | tap on the mascot |
-| `poke_3_dizzy` | 5 pokes within 3 s (if the file exists) |
-| `streak_cheer` | every 5 known in a row, and round complete (if it exists) |
-
-Other names load fine but nothing plays them yet. Loop flags already exist in `sprite_library.dart` for `peek_hold`, `drag_dangle`, `sleep`, `tickle_*`. Frame rate is 10 fps, 4 for `idle` and `sleep` (`fpsFor`).
-
-**Current art**: cut from the otter sheet by `tool/slice_otter_sheet.py`: `idle_4`, `idle_blink_4`, `know_1_jump_10`, `know_2_woohoo_10`, `again_1_cheer_5`, `poke_1_wiggle_7`. Replace with your own whenever.
-
-**Behaviour lives in `mascot_controller.dart`**: presence (hidden, peeking at 55% height, up = standing on the card edge), random peek every 6 to 12 s, hide after 1.5 to 4 s. To make a new event play a clip, add a case in `onGameEvent` or a method like `poke()`.
-
-**Not built yet** (designed in the Docs brief "Mascot sprite sheet brief"): drag and drop, feather tickle (`tickle_head/belly/feet`), yawn/sleep/wake after 15 s idle, levels and accessories (anchor dots), `ear_listen`, rare egg animations, peek strips with front hands.
-
-After adding sprites or sounds, stop `flutter run` and start it again (new assets need a rebuild, hot reload is not enough).
-
-## Levels, accessories, food, tickle (v0.3)
-
-- Known words (lifetime, saved) give levels at 10, 25, 45, 70, 100, 140, 190 (`levelThresholds` in `progress.dart`).
-- Each level: one accessory (auto worn), +1 beans, +1 pizza. Rewards in `levelRewards`.
-- One feather per 10 known words (max 5). Feather button: 10 s tickle mode, drag a finger over the otter, he giggles, "HA HA" bubble.
-- Food button: beans (can closed, open, spoon, empty) or pizza (whole, half, crusts). The `eat_*` clip plays. 3 meals in a row (or 40% on the 2nd) ends with rumble, PHOOT, cloud fades.
-- Wardrobe button: tap to wear or remove (one per slot).
-- Accessory positions: table `accessories` in `progress.dart` (cx, bottom, width in idle frame pixels, 94 x 104). Tune by eye.
-- Accessories are hidden during clips with a different canvas height than `idle` (jumps) and during `eat_*`.
-- Add an accessory: drop `assets/items/<id>.png`, add a row in `accessories`, add its id to `levelRewards` (or any new rule).
-- Re-cut item art from the sheets: `python3 tool/slice_items.py --preview out.png` (cell boxes at the top of the script).
-- Sounds added: munch, giggle, rumble, phoot, levelup (`tool/make_sounds.py`).
-- Known art gaps: eating strip otter wears the blue hat and is a different (brown) otter than `idle`; unused cut art: `pizza_bite/chew/last`, `tickle_*` hands, `cool_set`, `jacket_glasses`.
-
-## Sounds and music
-
-- `tool/make_sounds.py` regenerates `assets/audio/*.wav`: `note0` to `note9` (marimba, pentatonic), `again`, `boing` (poke), `fanfare`, `cheer`.
-- To use your own sound, replace the wav with the same name. New sound names must be added to `AudioSfx.names` in `sfx.dart`.
-- Music file: `assets/audio/bg_music_game.m4a`. Volume in `music.dart` (`volume = 0.25`).
-- Your source sounds: `/Users/macbook/Life/audios/` (bubblepop, doublebubblepop, bubblerise, ...). Unused so far.
-
-## Theme
-
-Colours in `lib/theme.dart` (`Candy`). Gingham tile size and stripe opacity in `lib/widgets/gingham.dart`. Card look in `swipe_card.dart` (`_buildCard`).
-
-## Run and test
+## Run, test, release
 
 ```bash
 cd ~/Coding/marelle_des_mots
 flutter pub get
 flutter test
-flutter run
+flutter run --release
 ```
 
-In the `flutter run` terminal: `r` hot reload, `R` hot restart, `q` quit. Do not put `# comments` after commands in zsh (they get passed as arguments).
+`r` hot reload, `R` hot restart, `q` quit (only with plain `flutter run`).
 
-First install on a phone: Settings, General, VPN & Device Management, trust the developer. Developer Mode must be on.
+**TestFlight upload** (current state: build `0.3.0+2` archived, upload in progress via Xcode Organizer):
 
-If Claude sends a zip of changes: `unzip -o ~/Downloads/marelle_update.zip` from the project folder. It does not touch `ios/`.
+1. Bump build number in `pubspec.yaml` (`+2` to `+3`). Every upload needs a new one.
+2. `flutter build ipa --release`
+3. Upload: `open build/ios/archive/Runner.xcarchive`, Xcode Organizer, Distribute App, App Store Connect, Upload, automatic signing. (Transporter is not installed; it is free in the Mac App Store and also works.)
+4. App Store Connect, TestFlight: wait 10 to 30 min, add the build to a group.
+5. External testers (friends, sister): External Testing group, add build, fill Test Information (contact email, privacy policy URL), Submit for Review (about a day the first time). Then they get an email invite, or use the Public Link.
 
-## Release to TestFlight
-
-1. Bump the build number in `pubspec.yaml`: `0.3.0+1` becomes `0.3.0+2`. Every upload needs a new build number.
-2. Build and upload:
-
-```bash
-cd ~/Coding/marelle_des_mots
-flutter build ipa --release
-xcrun altool --upload-app -f build/ios/ipa/*.ipa -t ios -u APPLE_ID_EMAIL -p APP_SPECIFIC_PASSWORD
-```
-
-3. App Store Connect, app, TestFlight tab: wait 10 to 30 min for processing, then add the build to an internal group.
-4. iPhone: TestFlight app, Install or Update.
-
-Alternative to altool: drag `build/ios/ipa/*.ipa` into the Transporter app.
-
-**App-specific password**: account.apple.com, Sign-In and Security, App-Specific Passwords. Not your Apple ID password. Store it in a password manager, never in the repo. Optional keychain storage so you never type it again:
-
-```bash
-xcrun altool --store-password-in-keychain-item AC_PASSWORD -u APPLE_ID_EMAIL -p APP_SPECIFIC_PASSWORD
-xcrun altool --upload-app -f build/ios/ipa/*.ipa -t ios -u APPLE_ID_EMAIL -p @keychain:AC_PASSWORD
-```
-
-**External testers (friends)**: need Beta App Review (about a day). Provide a short test description, contact email, privacy policy URL (the app collects nothing). Then share the public TestFlight link.
-
-**Public App Store**: needs icon (1024 px, no transparency), screenshots, privacy answers, age rating. Consider the Kids category: no third-party analytics or ads (there are none), and any outside link needs a parental gate.
+**Public App Store**: needs a real app icon (still the default Flutter one), 6.9 inch screenshots, description, keywords, support URL, privacy policy URL, category, age rating, App Privacy "Data Not Collected". Kids category: no third-party analytics or ads, outside links need a parental gate.
 
 ## Gotchas we hit
 
-- Signing with the free Personal Team registers the bundle ID there and blocks the paid account. Project must use team `U245ZMWSNZ`.
-- `ios/Runner/Info.plist` has `ITSAppUsesNonExemptEncryption = false` to skip the export compliance question.
-- `ValueListenable` needed `import 'package:flutter/foundation.dart'`.
-- `num.clamp` needs `.toDouble()` where a double is expected.
+- Free Personal Team registers the bundle ID and blocks the paid account. Use team `U245ZMWSNZ`.
+- `exportArchive ... PLA Update available`: the Account Holder must accept the new agreement at developer.apple.com/account (and check App Store Connect Agreements). Until then no uploads and no distribution certificate. "No signing certificate iOS Distribution" went with it; Xcode creates it automatically afterwards.
+- `Info.plist` has `ITSAppUsesNonExemptEncryption = false`.
 - Mac disk full breaks builds: `rm -rf ~/Library/Developer/Xcode/DerivedData`, `flutter clean`, `brew cleanup`.
-- Fonts (Baloo 2, Nunito) are downloaded on first online launch by `google_fonts`. Bundle them before sharing widely.
-- App icon is still the default Flutter one. Replace before any public release.
+- Fonts (Baloo 2, Nunito) are downloaded on first online launch by `google_fonts`. Bundle them before a public release.
+- JPG stickers have a white background: cut by flood fill from the borders (white above 232), then crop. Checkerboard-baked PNGs are cut with the same idea (low colour spread, light).
+- Directional art (fart cloud) was mirrored by flipping the PNG file, not in code.
 
-## Ideas, not started
+## To do
 
-- Rename the app after the mascot (check the App Store for free names). Icon label can differ from the store name (`CFBundleDisplayName` in Info.plist).
-- Drag, feather tickle, sleep, levels and accessories (see Docs brief).
-- Reading mode for `sentences` and `text`.
-- Spoken audio per word (record or generate one file per card).
-- Bundle fonts, proper app icon, privacy policy page.
+1. **Fix before April 2027 (App Store Connect warnings):** raise iOS deployment target 13.0 to 15.0 (`ios/Runner.xcodeproj` `IPHONEOS_DEPLOYMENT_TARGET` and `ios/Podfile` platform), and build with Xcode 27 / iOS 27 SDK once it is out.
+2. App icon, privacy policy page (can live on sumiadiy.com), bundle fonts.
+3. Mystery box (designed, not built, paused by choice): box button in the tray, shake, weighted outcome: 60% food or drink, 20% chili (fire from the mouth, red tint), 20% bomb (boom, soot face, spiky hair). Code overlays, no new otter art. Needs box, chili, bomb stickers and boom and fire sounds. Open question: replaces the 20-word gift or comes on top.
+4. Sleep after about 20 s idle (yawn, snore, tickle to wake).
+5. Tap the trail squares to revisit a word.
+6. More accessories and a new necklace and jacket (needs good transparent art), more levels.
+7. Redo the tickle art.
 
-## Next session: backlog (from playing v0.3 on the phone)
+---
 
-Status: v0.3.0 committed and pushed (`2fda1ae`), uploaded to TestFlight. Works on the phone.
+# Reuse for another game (for example the conjugation game)
 
-1. **Accessories look bad.** Necklace art is a blob, glasses sit too high, others rough. Redraw the art, then tune the position table `accessories` in `lib/logic/progress.dart`.
-2. **Accessories vanish during jumps and flips.** Today they are hidden on any clip whose canvas differs from `idle`. Fix: per-clip, per-frame anchor points (head, face, neck, body, back, hand, plus optional rotation) stored in a JSON file next to each strip, read by `AccessoryLayer`. Needs the anchor editor (item 6).
-3. **Eating strip does not match the otter.** It is a brown otter with a baked-in blue hat; the idle otter is cream. Redraw the eating frames with the same otter, no hat, and let the accessory layer add the hat.
-4. **Tap the trail squares to go back to a word.** Keep a history of the words shown this round; tapping square N shows that word again (view only, no score change), then return to the current word. Left swipe stays "encore".
-5. **Replace the "Bravo" full-screen stop at 10 words.** Make it non-blocking: trail squares sparkle, otter cheers, small auto-dismissing banner near the top (about 1.5 s), trail resets with an animation. No overlay, no tap needed. Open question: also make the level-up card lighter?
-6. **Animation tool.** Small local HTML page (no install): load a strip, fixed-size window, scrub frames with arrow keys, drag anchor dots per frame, nudge positions, preview playing, export the anchors JSON. Existing options for drawing frames: Aseprite (paid, exports sheets + JSON), LibreSprite (free), Pixelorama (free), Piskel (free, in browser).
-7. **Small:** raise iOS deployment target from 13.0 to 15.0 before April 2027 (Apple warning 90068), app icon, bundle fonts, privacy policy for external testers.
+Goal: new Flutter app, same mascot, same rewards, same look and sounds, different gameplay (converted from an HTML game).
+
+## How to start (in a new chat)
+
+1. Attach this `HANDOFF.md` and the game's single HTML file.
+2. Say: "Build this HTML game as a Flutter iOS app, reusing the mascot and rewards engine from the handoff. Read the HTML first and propose the screen and rules before building."
+3. Claude will need these files pasted (paste in one block with `cat`): `lib/logic/progress.dart`, `lib/logic/edibles.dart`, `lib/mascot/*.dart`, `lib/widgets/{fx_layer,tray,extras_sheets,mascot_view,sprite_player}.dart`, `lib/services/*.dart`, `lib/theme.dart`, `lib/main.dart`, `lib/screens/game_screen.dart`.
+
+## Recommended approach: copy the project, then replace the game
+
+```bash
+cd ~/Coding && cp -R marelle_des_mots conjugaison && cd conjugaison && rm -rf .git build .dart_tool && git init
+```
+
+Then Claude renames the package (`pubspec.yaml` name, imports) and gives it its own bundle ID (new App Store Connect record, for example `com.biobrix.conjugaison`, never reuse `com.biobrix.marelle`). Assets (`assets/sprites`, `assets/items`, `assets/audio`) come along unchanged.
+
+## What is reusable as is
+
+- Mascot: `lib/mascot/*`, `sprite_library`, `sprite_player`, `mascot_view`, all `assets/sprites`.
+- Rewards: `progress.dart` (known-count based levels, accessories, gifts, feathers, stock), `edibles.dart`, `tray.dart`, `extras_sheets.dart`, `fx_layer.dart`, all `assets/items`.
+- Sound: `sfx.dart`, `music.dart`, all `assets/audio`.
+- Look: `theme.dart` (Candy palette), `gingham.dart`, `marelle_trail.dart`, banner and level-up card in `game_screen.dart`.
+
+## What is specific to the reading game (replace)
+
+- `game_controller.dart`, `word_pool.dart`, `deck_settings.dart`, `data/lessons.dart`, `assets/data/lessons.json`, `swipe_card.dart`, `settings_sheet.dart` (lesson chips).
+
+## The one hook the new game must call
+
+The mascot and rewards react to game events, not to words. The new game controller only has to:
+
+- emit the same `GameEvent` types (`known`, `again`, `roundComplete`) so `MascotController.onGameEvent` works;
+- call `progress.onKnown()` once per correct answer (done in `game_screen.dart` `_onEvent`).
+
+Everything else (levels, gifts, food, feathers, wardrobe, banner) then works unchanged. Map the HTML game's "correct answer" to `known` and "wrong answer" to `again`.
+
+## Decisions to make with Claude in the new chat
+
+- Is progress shared between the two apps (not possible across separate apps without extra work: keep it separate) or does each app start from zero? Recommended: separate, simple.
+- Does the conjugation game keep the 10-square trail and rounds, or use its own structure?
+- Should the starter food (3 beans + 3 pizzas) stay?
+- Later option: move the shared engine into a local Flutter package used by both apps, so a fix lands in both. Only worth it once both apps are stable.
