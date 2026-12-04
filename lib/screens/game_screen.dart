@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../logic/edibles.dart';
 import '../logic/game_controller.dart';
 import '../logic/progress.dart';
 import '../services/music.dart';
@@ -39,8 +40,8 @@ class _GameScreenState extends State<GameScreen> {
   late final StreamSubscription<GameEvent> _sub;
   Timer? _celebrateTimer;
   Timer? _levelTimer;
-  bool _showCelebrate = false;
-  bool _roundPending = false;
+  String? _banner;
+  Timer? _bannerTimer;
   final List<LevelUp> _levelUps = [];
   LevelUp? _levelUp;
 
@@ -63,24 +64,33 @@ class _GameScreenState extends State<GameScreen> {
     if (event.type == GameEventType.known || event.type == GameEventType.roundComplete) {
       for (final e in widget.progress.onKnown()) {
         if (e is LevelUp) _levelUps.add(e);
+        if (e is GiftEarned) _say('Cadeau : ${edibles[e.food]!.gift} !');
       }
     }
     if (event.type == GameEventType.roundComplete) {
-      _roundPending = true;
+      _say('${GameController.casesPerRound} mots lus !');
       _celebrateTimer?.cancel();
-      _celebrateTimer = Timer(const Duration(milliseconds: 450), () {
-        if (mounted) setState(() => _showCelebrate = true);
+      _celebrateTimer = Timer(const Duration(milliseconds: 800), () {
+        if (mounted) widget.game.continueRound();
       });
     }
     _pumpLevelUps();
   }
 
+  void _say(String text) {
+    setState(() => _banner = text);
+    _bannerTimer?.cancel();
+    _bannerTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _banner = null);
+    });
+  }
+
   /// A level-up card waits for the round celebration, and never shows twice at once.
   void _pumpLevelUps() {
-    if (_roundPending || _levelUp != null || _levelUps.isEmpty) return;
+    if (_levelUp != null || _levelUps.isEmpty) return;
     _levelTimer?.cancel();
     _levelTimer = Timer(const Duration(milliseconds: 700), () {
-      if (!mounted || _roundPending || _levelUp != null || _levelUps.isEmpty) return;
+      if (!mounted || _levelUp != null || _levelUps.isEmpty) return;
       _director.stopTickle();
       widget.game.sfx.play('levelup');
       setState(() => _levelUp = _levelUps.removeAt(0));
@@ -92,18 +102,10 @@ class _GameScreenState extends State<GameScreen> {
     _sub.cancel();
     _celebrateTimer?.cancel();
     _levelTimer?.cancel();
+    _bannerTimer?.cancel();
     _director.dispose();
     _fx.dispose();
     super.dispose();
-  }
-
-  void _continue() {
-    setState(() {
-      _showCelebrate = false;
-      _roundPending = false;
-    });
-    widget.game.continueRound();
-    _pumpLevelUps();
   }
 
   void _closeLevelUp() {
@@ -123,7 +125,7 @@ class _GameScreenState extends State<GameScreen> {
               listenable: widget.game,
               builder: (context, _) => _buildGame(context),
             ),
-            if (_showCelebrate) _buildCelebrate(),
+            if (_banner != null) _buildBanner(_banner!),
             if (_levelUp != null) _buildLevelUp(_levelUp!),
           ],
         ),
@@ -185,7 +187,7 @@ class _GameScreenState extends State<GameScreen> {
             listenable: _fx,
             builder: (context, _) => Tray(
               progress: widget.progress,
-              enabled: !_director.busy && !_showCelebrate && _levelUp == null,
+              enabled: !_director.busy && _levelUp == null,
               onFeather: _director.startTickle,
               onFood: () => showFood(context, widget.progress, _director.feed),
               onWardrobe: () => showWardrobe(context, widget.progress),
@@ -235,19 +237,6 @@ class _GameScreenState extends State<GameScreen> {
               'Nouveau : ${accessory?.label ?? ''}',
               style: Candy.display(20, weight: FontWeight.w700),
             ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Image.asset('assets/items/can_closed.png', height: 40, filterQuality: FilterQuality.low),
-                const SizedBox(width: 6),
-                Text('+ 1', style: Candy.display(18)),
-                const SizedBox(width: 24),
-                Image.asset('assets/items/pizza_whole.png', height: 40, filterQuality: FilterQuality.low),
-                const SizedBox(width: 6),
-                Text('+ 1', style: Candy.display(18)),
-              ],
-            ),
             const SizedBox(height: 22),
             GestureDetector(
               onTap: _closeLevelUp,
@@ -263,41 +252,19 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  Widget _buildCelebrate() {
-    final game = widget.game;
-    return Positioned.fill(
-      child: Container(
-        color: const Color(0xF2FFE1EA),
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text('Bravo ! 🎉', style: Candy.display(44, color: Candy.berry)),
-            const SizedBox(height: 12),
-            Text(
-              '${GameController.casesPerRound} mots lus dans cette manche ! On continue ?',
-              textAlign: TextAlign.center,
-              style: Candy.body(16),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              decoration: Candy.sticker(radius: 14),
-              child: Text(
-                '🏆 Record de série : ${game.best} mots d\'affilée',
-                style: Candy.display(15, color: Candy.berry, weight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(height: 22),
-            GestureDetector(
-              onTap: _continue,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-                decoration: Candy.sticker(fill: Candy.yellow, radius: 14),
-                child: Text('Continuer', style: Candy.display(18, color: Candy.ink, weight: FontWeight.w700)),
-              ),
-            ),
-          ],
+  Widget _buildBanner(String text) {
+    return Positioned(
+      top: 6,
+      left: 0,
+      right: 0,
+      child: Center(
+        child: GestureDetector(
+          onTap: () => setState(() => _banner = null),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: Candy.sticker(radius: 14, lift: 2),
+            child: Text(text, style: Candy.display(15, color: Candy.berry, weight: FontWeight.w700)),
+          ),
         ),
       ),
     );
@@ -346,7 +313,7 @@ class _Header extends StatelessWidget {
                   height: 44,
                   alignment: Alignment.center,
                   decoration: Candy.sticker(radius: 14, lift: 2),
-                  child: const Text('⚙️', style: TextStyle(fontSize: 18)),
+                  child: const Icon(Icons.settings_outlined, size: 22, color: Candy.ink),
                 ),
               ),
             ],

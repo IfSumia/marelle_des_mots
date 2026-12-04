@@ -50,7 +50,7 @@ Accessory? accessoryById(String id) {
   return null;
 }
 
-enum Food { beans, pizza }
+enum Food { beans, pizza, dumpling, boba, hotchoco, matcha }
 
 /// Known words needed for levels 1, 2, 3...
 const levelThresholds = [10, 25, 45, 70, 100];
@@ -68,6 +68,9 @@ const levelRewards = [
 const wordsPerFeather = 10;
 const maxFeathers = 5;
 
+/// One random gift per this many known words, for life.
+const wordsPerGift = 20;
+
 sealed class ProgressEvent {
   const ProgressEvent();
 }
@@ -82,6 +85,11 @@ class FeatherEarned extends ProgressEvent {
   const FeatherEarned();
 }
 
+class GiftEarned extends ProgressEvent {
+  const GiftEarned(this.food);
+  final Food food;
+}
+
 class EatResult {
   const EatResult({required this.ok, this.fart = false});
   final bool ok;
@@ -94,6 +102,19 @@ class Progress extends ChangeNotifier {
   Progress({required this.store, Random? random}) : _random = random ?? Random() {
     final raw = store.progressJson;
     if (raw != null) _load(raw);
+    if (!starter2) {
+      starter2 = true;
+      for (final f in [Food.dumpling, Food.boba, Food.hotchoco, Food.matcha]) {
+        add(f, 2);
+      }
+      _save();
+    }
+    if (!starterFood) {
+      starterFood = true;
+      add(Food.beans, 3);
+      add(Food.pizza, 3);
+      _save();
+    }
   }
 
   final Store store;
@@ -101,8 +122,14 @@ class Progress extends ChangeNotifier {
 
   int known = 0;
   int feathers = 0;
-  int beans = 0;
-  int pizzas = 0;
+  final Map<String, int> stockOf = {};
+  bool starter2 = false;
+
+  int get beans => stock(Food.beans);
+  int get pizzas => stock(Food.pizza);
+
+  void add(Food f, [int n = 1]) => stockOf[f.name] = stock(f) + n;
+  bool starterFood = false;
   final Set<String> owned = {};
 
   /// slot name -> accessory id
@@ -124,7 +151,7 @@ class Progress extends ChangeNotifier {
     return ((known - start) / (next - start)).clamp(0.0, 1.0).toDouble();
   }
 
-  int stock(Food food) => food == Food.beans ? beans : pizzas;
+  int stock(Food food) => stockOf[food.name] ?? 0;
 
   /// Level needed to own [id], or null if it is not a level reward.
   int? levelFor(String id) {
@@ -141,12 +168,15 @@ class Progress extends ChangeNotifier {
       feathers++;
       events.add(const FeatherEarned());
     }
+    if (known % wordsPerGift == 0) {
+      final f = Food.values[_random.nextInt(Food.values.length)];
+      add(f);
+      events.add(GiftEarned(f));
+    }
     for (var lv = before + 1; lv <= level; lv++) {
       final id = levelRewards[lv - 1];
       owned.add(id);
       wear(id, save: false);
-      beans++;
-      pizzas++;
       events.add(LevelUp(lv, id));
     }
     _save();
@@ -166,11 +196,7 @@ class Progress extends ChangeNotifier {
   /// Eats one [food]. Eating a lot in a row ends with a fart.
   EatResult eat(Food food) {
     if (stock(food) <= 0) return const EatResult(ok: false);
-    if (food == Food.beans) {
-      beans--;
-    } else {
-      pizzas--;
-    }
+    stockOf[food.name] = stock(food) - 1;
     meals++;
     final fart = meals >= 3 || (meals == 2 && _random.nextDouble() < 0.4);
     if (fart) meals = 0;
@@ -212,8 +238,9 @@ class Progress extends ChangeNotifier {
   void _save() => store.saveProgressJson(jsonEncode({
         'known': known,
         'feathers': feathers,
-        'beans': beans,
-        'pizzas': pizzas,
+        'stock': stockOf,
+        'starter': starterFood,
+        'starter2': starter2,
         'owned': owned.toList(),
         'worn': worn,
       }));
@@ -223,8 +250,11 @@ class Progress extends ChangeNotifier {
       final m = jsonDecode(raw) as Map<String, dynamic>;
       known = (m['known'] as num?)?.toInt() ?? 0;
       feathers = (m['feathers'] as num?)?.toInt() ?? 0;
-      beans = (m['beans'] as num?)?.toInt() ?? 0;
-      pizzas = (m['pizzas'] as num?)?.toInt() ?? 0;
+      stockOf['beans'] = (m['beans'] as num?)?.toInt() ?? 0;
+      stockOf['pizza'] = (m['pizzas'] as num?)?.toInt() ?? 0;
+      ((m['stock'] as Map?) ?? const {}).forEach((k, v) => stockOf[k as String] = (v as num).toInt());
+      starter2 = m['starter2'] == true;
+      starterFood = m['starter'] == true;
       owned.addAll(((m['owned'] as List?) ?? const []).cast<String>());
       worn.addAll(((m['worn'] as Map?) ?? const {}).cast<String, String>());
     } catch (_) {

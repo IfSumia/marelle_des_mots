@@ -27,7 +27,7 @@ class Tray extends StatelessWidget {
     return ListenableBuilder(
       listenable: progress,
       builder: (context, _) {
-        final food = progress.beans + progress.pizzas;
+        final food = Food.values.fold<int>(0, (a, f) => a + progress.stock(f));
         return Row(
           children: [
             Expanded(child: _LevelBar(progress: progress)),
@@ -77,7 +77,7 @@ class _LevelBar extends StatelessWidget {
         children: [
           Text(
             next == null
-                ? 'Niveau ${progress.level} ★'
+                ? 'Niveau ${progress.level}'
                 : 'Niveau ${progress.level}  ·  ${progress.known}/$next',
             style: Candy.display(14, color: Candy.ink, weight: FontWeight.w700),
           ),

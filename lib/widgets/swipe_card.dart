@@ -289,7 +289,7 @@ class _SwipeCardState extends State<SwipeCard> with TickerProviderStateMixin {
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Text(
-                            knownSide ? 'Je le sais ! ✓' : 'Encore ! ↺',
+                            knownSide ? 'Je le sais !' : 'Encore !',
                             style: Candy.display(20, color: Candy.ink),
                           ),
                         ),

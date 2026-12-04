@@ -37,8 +37,8 @@ void main() {
     expect(p.owned, {'hat_bucket'});
     expect(p.worn['head'], 'hat_bucket');
     expect(p.feathers, 1);
-    expect(p.beans, 1);
-    expect(p.pizzas, 1);
+    expect(p.beans, 3); // starter food only: level-ups give accessories, not food
+    expect(p.pizzas, 3);
   });
 
   test('levelFraction and nextAt', () async {
@@ -82,9 +82,10 @@ void main() {
 
   test('eating needs stock, and three meals in a row end with a fart', () async {
     final p = await _progress();
+    p.stockOf.clear();
     expect(p.eat(Food.beans).ok, isFalse);
-    p.beans = 2;
-    p.pizzas = 2;
+    p.stockOf['beans'] = 2;
+    p.stockOf['pizza'] = 2;
     expect(p.eat(Food.beans).fart, isFalse);
     expect(p.eat(Food.pizza).fart, isFalse); // roll 0.99: no early fart
     final third = p.eat(Food.beans);
@@ -97,7 +98,8 @@ void main() {
 
   test('a lucky roll makes the second meal a fart', () async {
     final p = await _progress(roll: 0.0);
-    p.pizzas = 2;
+    p.stockOf.clear();
+    p.stockOf['pizza'] = 2;
     expect(p.eat(Food.pizza).fart, isFalse);
     expect(p.eat(Food.pizza).fart, isTrue);
   });
@@ -116,6 +118,7 @@ void main() {
     expect(b.owned, {'hat_bucket', 'glasses'});
     expect(b.worn.containsKey('head'), isFalse);
     expect(b.worn['face'], 'glasses');
-    expect(b.beans, 2);
+    expect(b.beans, greaterThanOrEqualTo(3)); // starter food kept
+    expect(Food.values.fold<int>(0, (t, f) => t + b.stock(f)), a.stockOf.values.fold<int>(0, (t, v) => t + v));
   });
 }

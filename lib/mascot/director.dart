@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math';
 
+import '../logic/edibles.dart';
 import '../logic/progress.dart';
 import '../services/sfx.dart';
 import '../widgets/fx_layer.dart';
@@ -21,6 +23,7 @@ class Director {
 
   static const tickleSeconds = 10;
 
+  final _rng = Random();
   bool _feeding = false;
   bool _disposed = false;
   Timer? _tickleTimer;
@@ -37,44 +40,40 @@ class Director {
     if (busy) return false;
     final result = progress.eat(food);
     if (!result.ok) return false;
+    return eat(edibles[food]!, fart: result.fart);
+  }
+
+  /// Generic scene for any [Edible]: sticker in front of him, one chomp (or slurp)
+  /// per step with a bite gone each time, then a reaction.
+  Future<bool> eat(Edible e, {bool fart = false}) async {
     _feeding = true;
     mascot.hold();
     try {
-      // (picture, otter eats now, milliseconds to stay on it)
-      final steps = food == Food.beans
-          ? const [
-              ('can_closed', false, 500),
-              ('can_open', false, 550),
-              ('can_spoon', true, 1300),
-              ('can_empty', false, 500),
-            ]
-          : const [
-              ('pizza_whole', false, 500),
-              ('pizza_half', true, 1300),
-              ('pizza_crusts', true, 1300),
-            ];
-      for (final (picture, eats, ms) in steps) {
+      fx.show(food: e.sticker);
+      await _wait(500);
+      for (var i = 1; i <= e.steps; i++) {
         if (_disposed) return true;
-        fx.show(food: picture);
-        if (eats) {
-          mascot.play('eat_');
-          sfx.play('munch');
-          unawaited(_wait(550).then((_) {
-            if (!_disposed) sfx.play('munch');
-          }));
-        }
-        await _wait(ms);
+        if (!e.longSound || i == 1) sfx.play(e.sound);
+        fx.chomp(
+          bites: e.mode == EatMode.bite ? i : 0,
+          drain: e.mode == EatMode.drain ? i / e.steps : 0,
+          pulse: true,
+        );
+        await _wait(110);
+        if (_disposed) return true;
+        fx.chomp(pulse: false);
+        await _wait(300);
       }
       fx.show(clearFood: true);
 
-      if (result.fart) {
+      if (fart) {
         fx.show(fart: 'fart_rumble');
         sfx.play('rumble');
         mascot.play('poke_');
         await _wait(900);
         if (_disposed) return true;
         fx.show(fart: 'fart_phoot');
-        sfx.play('phoot');
+        sfx.play('fart${1 + _rng.nextInt(4)}');
         mascot.play('know_');
         await _wait(1100);
         if (_disposed) return true;
@@ -82,9 +81,19 @@ class Director {
         await _wait(700);
         fx.show(clearFart: true);
       } else {
-        sfx.play('cheer');
-        mascot.play('know_');
-        await _wait(900);
+        final r = _rng.nextDouble();
+        if (r < 0.45) {
+          sfx.play('burp');
+          mascot.play('know_');
+          await _wait(1000);
+        } else if (r < 0.8) {
+          sfx.play('sigh');
+          await _wait(1200);
+        } else {
+          sfx.play('burp');
+          mascot.play('know_');
+          await _wait(1000);
+        }
       }
       return true;
     } finally {

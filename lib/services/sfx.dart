@@ -30,6 +30,16 @@ class AudioSfx implements Sfx {
     'rumble',
     'phoot',
     'levelup',
+    'chomp',
+    'burp',
+    'sigh',
+    'slurp',
+    'chompchomp',
+    'fart1',
+    'fart2',
+    'fart3',
+    'fart4',
+    'snore',
   ];
 
   final Map<String, AudioPlayer> _players = {};

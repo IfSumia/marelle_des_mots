@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../logic/edibles.dart';
 import '../logic/progress.dart';
 import '../theme.dart';
 
@@ -74,30 +75,19 @@ Future<void> showFood(BuildContext context, Progress progress, void Function(Foo
                 spacing: 12,
                 runSpacing: 12,
                 children: [
-                  _Tile(
-                    asset: 'can_closed',
-                    label: 'Haricots',
-                    badge: progress.beans,
-                    locked: progress.beans == 0,
-                    lockedLabel: '0',
-                    on: false,
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      onFeed(Food.beans);
-                    },
-                  ),
-                  _Tile(
-                    asset: 'pizza_whole',
-                    label: 'Pizza',
-                    badge: progress.pizzas,
-                    locked: progress.pizzas == 0,
-                    lockedLabel: '0',
-                    on: false,
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      onFeed(Food.pizza);
-                    },
-                  ),
+                  for (final f in Food.values)
+                    _Tile(
+                      asset: edibles[f]!.icon,
+                      label: edibles[f]!.label,
+                      badge: progress.stock(f),
+                      locked: progress.stock(f) == 0,
+                      lockedLabel: '${edibles[f]!.label} x0',
+                      on: false,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        onFeed(f);
+                      },
+                    ),
                 ],
               ),
             ],

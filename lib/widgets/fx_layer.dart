@@ -23,6 +23,9 @@ class FxController extends ChangeNotifier {
   String? food;
   String? fart;
   bool haha = false;
+  int bites = 0;
+  double drain = 0;
+  bool pulse = false;
 
   /// Tickle mode: feather follows the finger, touching the otter makes him giggle.
   bool tickling = false;
@@ -32,11 +35,23 @@ class FxController extends ChangeNotifier {
   VoidCallback? onTouchMascot;
 
   void show({String? food, String? fart, bool? haha, bool clearFood = false, bool clearFart = false}) {
-    if (clearFood) this.food = null;
+    if (clearFood) {
+      this.food = null;
+      bites = 0;
+      drain = 0;
+      pulse = false;
+    }
     if (food != null) this.food = food;
     if (clearFart) this.fart = null;
     if (fart != null) this.fart = fart;
     if (haha != null) this.haha = haha;
+    notifyListeners();
+  }
+
+  void chomp({int? bites, double? drain, bool? pulse}) {
+    if (bites != null) this.bites = bites;
+    if (drain != null) this.drain = drain;
+    if (pulse != null) this.pulse = pulse;
     notifyListeners();
   }
 
@@ -102,10 +117,17 @@ class FxLayer extends StatelessWidget {
                 children: [
                   if (fx.food != null)
                     Positioned(
-                      left: mid + size * 0.34,
-                      bottom: size * 0.02,
-                      width: size * 0.5,
-                      child: _item(fx.food!, width: size * 0.5),
+                      left: mid - size * 0.18,
+                      bottom: 0,
+                      width: size * 0.42,
+                      child: AnimatedScale(
+                        scale: fx.pulse ? 0.88 : 1,
+                        duration: const Duration(milliseconds: 100),
+                        child: ClipPath(
+                          clipper: _BiteClipper(fx.bites, fx.drain),
+                          child: _item(fx.food!, width: size * 0.42),
+                        ),
+                      ),
                     ),
                   if (fx.fart != null)
                     Positioned(
@@ -211,4 +233,35 @@ class AccessoryLayer extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Cuts bites out of the food sticker (bites) or empties it from the top (drain).
+class _BiteClipper extends CustomClipper<Path> {
+  _BiteClipper(this.bites, this.drain);
+
+  final int bites;
+  final double drain;
+
+  static const _notches = [
+    (0.95, 0.1, 0.3),
+    (0.05, 0.35, 0.3),
+    (0.9, 0.75, 0.32),
+    (0.1, 0.9, 0.32),
+    (0.5, 0.5, 0.4),
+  ];
+
+  @override
+  Path getClip(Size s) {
+    var p = Path()..addRect(Rect.fromLTWH(0, s.height * drain, s.width, s.height * (1 - drain)));
+    for (var i = 0; i < bites && i < _notches.length; i++) {
+      final n = _notches[i];
+      final c = Path()
+        ..addOval(Rect.fromCircle(center: Offset(s.width * n.$1, s.height * n.$2), radius: s.width * n.$3));
+      p = Path.combine(PathOperation.difference, p, c);
+    }
+    return p;
+  }
+
+  @override
+  bool shouldReclip(_BiteClipper o) => o.bites != bites || o.drain != drain;
 }
